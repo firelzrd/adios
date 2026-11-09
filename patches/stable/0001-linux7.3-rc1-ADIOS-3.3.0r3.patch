@@ -1,15 +1,14 @@
-From 0a3f218dbcc30d4edb66985af7d85bbe5e240892 Mon Sep 17 00:00:00 2001
+From 7ac1edddff57028f2c9c1b96acff30a52072e1d4 Mon Sep 17 00:00:00 2001
 From: Masahito S <firelzrd@gmail.com>
-Date: Tue, 15 Sep 2026 16:43:31 +0900
-Subject: [PATCH] linux7.3-rc1-ADIOS-3.3.0
+Date: Mon, 9 Nov 2026 15:46:54 +0900
+Subject: [PATCH] linux7.3-rc1-ADIOS-3.3.0r3
 
 ---
- block/Kconfig.iosched   |   14 +
- block/Makefile          |    8 +
- block/adios.c           | 1986 +++++++++++++++++++++++++++++++++++++++
- block/elevator.c        |   19 +-
- scripts/setlocalversion |    2 +-
- 5 files changed, 2021 insertions(+), 8 deletions(-)
+ block/Kconfig.iosched |   14 +
+ block/Makefile        |    8 +
+ block/adios.c         | 1986 +++++++++++++++++++++++++++++++++++++++++
+ block/elevator.c      |   19 +-
+ 4 files changed, 2020 insertions(+), 7 deletions(-)
  create mode 100644 block/adios.c
 
 diff --git a/block/Kconfig.iosched b/block/Kconfig.iosched
@@ -2089,19 +2088,6 @@ index 2161b6eea6..72a0dc6b34 100644
 +				ctx.name, err);
  	elevator_put(ctx.type);
  }
- 
-diff --git a/scripts/setlocalversion b/scripts/setlocalversion
-index 28169d7e14..5cb02894ac 100755
---- a/scripts/setlocalversion
-+++ b/scripts/setlocalversion
-@@ -117,7 +117,7 @@ scm_version()
- 		# If only the short version is requested, don't bother
- 		# running further git commands
- 		if $short; then
--			echo "+"
-+			#echo "+"
- 			return
- 		fi
  
 -- 
 2.34.1
