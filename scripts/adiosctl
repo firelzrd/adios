@@ -2,10 +2,15 @@
 #
 # adiosctl - Utility to manage the ADIOS I/O scheduler parameters.
 #
+# Works with ADIOS 3 and ADIOS 4. ADIOS 4 has far fewer tunables: its cost
+# model learns all the time and forgets old samples by itself, so there is
+# nothing to reset or dump, and cgroups get a weight (io.adios.weight).
+#
 
 # --- Constants ---
 # Base path for block device sysfs entries
 SYSFS_BLOCK_PATH = "/sys/block".freeze
+CGROUP_PATH = "/sys/fs/cgroup".freeze
 NSEC_PER_MSEC = 1_000_000.0
 
 # From adios.c: adios_prio_to_wmult array
@@ -56,6 +61,11 @@ def check_device_validity(dev)
   end
 end
 
+# The major version of ADIOS on a device (3 for 3.x, 4 for 4.x).
+def adios_major(dev)
+  File.read(File.join(dev_q_iosched_path(dev), "adios_version")).to_i
+end
+
 def ensure_root_privileges
   unless Process.uid == 0
     STDERR.puts "Error: This operation requires root privileges (try running with sudo)."
@@ -94,6 +104,45 @@ end
 
 # Displays parameters in a structured, human-readable format.
 def display_human_readable_info(dev)
+  if adios_major(dev) >= 4
+    display_human_readable_info_v4(dev)
+  else
+    display_human_readable_info_v3(dev)
+  end
+end
+
+def display_human_readable_info_v4(dev)
+  data = fetch_adios_data(dev)
+  puts "ADIOS Parameters for #{dev} (v#{data['adios_version']&.chomp})"
+  puts "=" * 50
+
+  puts "\n[ General Settings ]"
+  puts "  Latency Window        : #{format_ns(data['window'])}"
+  prio = data['read_priority']&.chomp.to_i
+  ratio = ADIOS_PRIO_TO_WMULT[0 + 20].to_f / ADIOS_PRIO_TO_WMULT[prio + 20]
+  puts "  Read Priority         : #{prio} (a read is charged 1/%.1f of its cost)" % ratio
+
+  puts "\n[ Latency Targets ] (how long a request nobody waits for may be put off)"
+  ['read', 'write', 'discard'].each do |op|
+    printf "  %-10s : %s\n", op.capitalize, format_ns(data["target_#{op}"])
+  end
+
+  puts "\n[ Learned Cost Model ]"
+  data['model']&.each_line { |line| puts "  #{line}" }
+
+  puts "\n[ Counters ]"
+  data['stats']&.each_line { |line| puts "  #{line}" }
+
+  puts "\n[ Active Flows ] (class, slot, weight, queued, in flight, ...)"
+  flows = data['flows'].to_s
+  if flows.strip.empty?
+    puts "  (none)"
+  else
+    flows.each_line { |line| puts "  #{line}" }
+  end
+end
+
+def display_human_readable_info_v3(dev)
   data = fetch_adios_data(dev)
   puts "ADIOS Parameters for #{dev} (v#{data['adios_version']&.chomp})"
   puts "=" * 50
@@ -241,6 +290,10 @@ def handle_reset(args)
     exit 1
   end
   check_device_validity(dev)
+  if adios_major(dev) >= 4
+    STDERR.puts "ADIOS 4 has nothing to reset: its cost model learns all the time and forgets old samples by itself."
+    exit 1
+  end
   target = args.shift
   iosched_dir = dev_q_iosched_path(dev)
   if target.nil?
@@ -311,6 +364,10 @@ def handle_dump(args)
   end
 
   check_device_validity(dev)
+  if adios_major(dev) >= 4
+    STDERR.puts "ADIOS 4 keeps no latency model to dump; 'adiosctl show #{dev} -h' shows what it has learned."
+    exit 1
+  end
   data = fetch_adios_data(dev)
 
   params = []
@@ -337,6 +394,35 @@ def handle_dump(args)
   puts params.join(' ')
 end
 
+# Gets or sets the ADIOS weight of a cgroup (ADIOS 4).
+def handle_weight(args)
+  if args.empty? || args.length > 2
+    STDERR.puts "Error: 'weight' takes a cgroup and an optional value."
+    print_usage
+    exit 1
+  end
+  cgroup, value = args
+  dir = cgroup.start_with?(CGROUP_PATH) ? cgroup : File.join(CGROUP_PATH, cgroup)
+  path = File.join(dir, "io.adios.weight")
+  unless File.exist?(path)
+    STDERR.puts "Error: '#{path}' not found."
+    STDERR.puts "Hint: it needs ADIOS 4 and the io controller enabled for the parent, e.g. echo +io > #{File.dirname(dir)}/cgroup.subtree_control"
+    exit 1
+  end
+  if value
+    ensure_root_privileges
+    unless value.match?(/^\d+$/) && value.to_i.between?(1, 10000)
+      STDERR.puts "Error: the weight must be an integer from 1 to 10000 (default 100)."
+      exit 1
+    end
+    File.write(path, value + "\n")
+  end
+  puts File.read(path).chomp
+rescue => e
+  STDERR.puts "Error: #{e.message}"
+  exit 1
+end
+
 # --- Main Dispatch Logic ---
 
 def print_usage
@@ -357,17 +443,22 @@ def print_usage
 
       get <device> <parameter>
         Get the current value of a specific parameter.
-        Example: adiosctl get sda global_latency_window
+        Example: adiosctl get sda read_priority
 
       set <device> <parameter> <value>
         Set a new value for a parameter. Requires root privileges.
-        Example: sudo adiosctl set sda compliance_flags 3
-      
-      dump <device> lat_model
+        Example: sudo adiosctl set sda read_priority 12
+
+      weight <cgroup> [<value>]  (ADIOS 4)
+        Get or set the ADIOS weight of a cgroup, 1 to 10000 (default 100).
+        <cgroup> is a path under /sys/fs/cgroup.
+        Example: sudo adiosctl weight system.slice/backup.service 25
+
+      dump <device> lat_model  (ADIOS 3)
         Dump current latency model parameters in a format for 'reset'.
         Example: adiosctl dump nvme0n1 lat_model
 
-      reset <device> [<target>] [args...]
+      reset <device> [<target>] [args...]  (ADIOS 3)
         Reset statistics or load model parameters. Requires root privileges.
         If <target> is omitted, all parameters for the device are reset.
         
@@ -405,6 +496,8 @@ def main
     handle_reset(ARGV)
   when "dump"
     handle_dump(ARGV)
+  when "weight"
+    handle_weight(ARGV)
   when "-h", "--help"
     print_usage
     exit 0

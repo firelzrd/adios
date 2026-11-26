@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600">
+  <title>How ADIOS 4 works</title>
+  <rect width="1200" height="600" fill="#fff"/>
+  <g font-family="DejaVu Sans, Verdana, sans-serif" fill="#000" stroke="#000" stroke-width="1.5">
+
+    <!-- Priority queue: requeued and flush requests go straight to the device -->
+    <path d="M150,50 H830 L845,65 L830,80 H150 z" fill="#f2f2f2"/>
+    <text x="497" y="72" font-size="21" text-anchor="middle" stroke="none">Priority Queue</text>
+
+    <!-- Incoming requests and the per-flow tag limit -->
+    <text x="60" y="226" font-size="17" text-anchor="middle" stroke="none">Requests</text>
+    <line x1="25" y1="240" x2="104" y2="240"/>
+    <path d="M113,240 L103,235 L103,245 z" fill="#000"/>
+    <rect x="115" y="112" width="26" height="250" fill="#f2f2f2"/>
+    <text x="0" y="0" font-size="16" text-anchor="middle" stroke="none" transform="translate(133,237) rotate(-90)">Tag limit per flow</text>
+    <line x1="141" y1="240" x2="163" y2="240"/>
+    <path d="M172,240 L162,235 L162,245 z" fill="#000"/>
+
+    <!-- Classes, each a set of flows served by virtual time -->
+    <text x="365" y="104" font-size="16" text-anchor="middle" stroke="none">Flows (cgroup × process), served by virtual time</text>
+    <g>
+      <rect x="172" y="112" width="390" height="72" fill="#fff"/>
+      <text x="203" y="155" font-size="19" text-anchor="middle" stroke="none">RT</text>
+      <path d="M236,128 H316 L330,148 L316,168 H236 z" fill="#f2f2f2"/>
+      <path d="M342,128 H422 L436,148 L422,168 H342 z" fill="#f2f2f2"/>
+      <path d="M448,128 H528 L542,148 L528,168 H448 z" fill="#f2f2f2"/>
+
+      <rect x="172" y="201" width="390" height="72" fill="#fff"/>
+      <text x="203" y="244" font-size="19" text-anchor="middle" stroke="none">BE</text>
+      <path d="M236,217 H316 L330,237 L316,257 H236 z" fill="#f2f2f2"/>
+      <path d="M342,217 H422 L436,237 L422,257 H342 z" fill="#f2f2f2"/>
+      <path d="M448,217 H528 L542,237 L528,257 H448 z" fill="#f2f2f2"/>
+
+      <rect x="172" y="290" width="390" height="72" fill="#fff"/>
+      <text x="203" y="333" font-size="19" text-anchor="middle" stroke="none">IDLE</text>
+      <path d="M236,306 H316 L330,326 L316,346 H236 z" fill="#f2f2f2"/>
+      <path d="M342,306 H422 L436,326 L422,346 H342 z" fill="#f2f2f2"/>
+      <path d="M448,306 H528 L542,326 L528,346 H448 z" fill="#f2f2f2"/>
+    </g>
+    <g font-size="14" text-anchor="middle" stroke="none">
+      <text x="283" y="153">flow</text><text x="389" y="153">flow</text><text x="495" y="153">flow</text>
+      <text x="283" y="242">flow</text><text x="389" y="242">flow</text><text x="495" y="242">flow</text>
+      <text x="283" y="331">flow</text><text x="389" y="331">flow</text><text x="495" y="331">flow</text>
+    </g>
+    <text x="367" y="384" font-size="14" text-anchor="middle" stroke="none">each flow: reads and writes in deadline order</text>
+
+    <!-- Dispatch: is there room in the window, should the device wait for a reader? -->
+    <line x1="562" y1="237" x2="592" y2="237"/>
+    <path d="M601,237 L591,232 L591,242 z" fill="#000"/>
+    <path d="M601,167 H792 L822,237 L792,307 H601 z" fill="#f2f2f2"/>
+    <text x="705" y="230" font-size="19" text-anchor="middle" stroke="none">Latency window</text>
+    <text x="705" y="257" font-size="19" text-anchor="middle" stroke="none">Reader wait</text>
+    <line x1="822" y1="237" x2="857" y2="237"/>
+    <path d="M866,237 L856,232 L856,242 z" fill="#000"/>
+
+    <!-- The device -->
+    <path d="M866,92 V348 A110,24 0 0 0 1086,348 V92" fill="#f2f2f2"/>
+    <ellipse cx="976" cy="92" rx="110" ry="24" fill="#f2f2f2"/>
+    <text x="976" y="226" font-size="21" text-anchor="middle" stroke="none">Hardware</text>
+    <text x="976" y="254" font-size="21" text-anchor="middle" stroke="none">Queue</text>
+
+    <!-- The cost model and its loop -->
+    <path d="M462,432 H768 L800,477 L768,522 H462 L430,477 z" fill="#f2f2f2"/>
+    <text x="615" y="485" font-size="21" text-anchor="middle" stroke="none">Cost Model</text>
+    <path d="M1086,236 C1150,250 1150,380 1110,430 C1060,480 900,477 811,477" fill="none"/>
+    <path d="M801,477 L811,472 L811,482 z" fill="#000"/>
+    <text x="0" y="0" font-size="18" text-anchor="middle" stroke="none" transform="translate(1046,485) rotate(-13)">Measure &amp; settle</text>
+    <path d="M430,477 C260,477 190,450 190,373" fill="none"/>
+    <path d="M190,363 L185,373 L195,373 z" fill="#000"/>
+    <path d="M705,432 V318" fill="none"/>
+    <path d="M705,308 L700,318 L710,318 z" fill="#000"/>
+    <text x="0" y="0" font-size="18" text-anchor="middle" stroke="none" transform="translate(298,492) rotate(9)">Cost &amp; charges</text>
+    <text x="772" y="378" font-size="16" text-anchor="middle" stroke="none">Prediction</text>
+  </g>
+</svg>
